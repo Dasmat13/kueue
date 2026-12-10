@@ -63,6 +63,11 @@ func addCohortFilterFlagVar(cmd *cobra.Command, p *string) {
 		"Filter by cohort name which is associated with the cluster queue.")
 }
 
+func addParentFilterFlagVar(cmd *cobra.Command, p *string) {
+	cmd.Flags().StringVar(p, "parent", "",
+		"Filter by parent cohort name which is associated with the cohort.")
+}
+
 func addClusterQueueFilterFlagVar(cmd *cobra.Command, p *string) {
 	cmd.Flags().StringVarP(p, "clusterqueue", "c", "",
 		"Filter by cluster queue name which is associated with the resource.")

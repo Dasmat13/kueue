@@ -64,6 +64,10 @@ func TestListCmd(t *testing.T) {
 			args:    []string{"resourceflavor", "rf1"},
 			wantErr: cmpopts.AnyError,
 		},
+		"should reject a positional argument for cohort": {
+			args:    []string{"cohort", "c1"},
+			wantErr: cmpopts.AnyError,
+		},
 		"should print local queue list with all namespaces": {
 			args: []string{"localqueue", "--all-namespaces"},
 			objs: []runtime.Object{
@@ -254,6 +258,18 @@ func TestListFlagCompletions(t *testing.T) {
 			subCmd:        "pods",
 			flagName:      "output",
 			wantComps:     append(genericclioptions.NewPrintFlags("").AllowedFormats(), "wide"),
+			wantDirective: cobra.ShellCompDirectiveNoFileComp,
+		},
+		"cohort output completion": {
+			subCmd:        "cohort",
+			flagName:      "output",
+			wantComps:     genericclioptions.NewPrintFlags("").AllowedFormats(),
+			wantDirective: cobra.ShellCompDirectiveNoFileComp,
+		},
+		"cohort parent completion": {
+			subCmd:        "cohort",
+			flagName:      "parent",
+			wantComps:     []string{},
 			wantDirective: cobra.ShellCompDirectiveNoFileComp,
 		},
 	}

@@ -24,6 +24,7 @@ import (
 	"github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -591,6 +592,92 @@ var _ = ginkgo.Describe("Kueuectl Create", func() {
 					g.Expect(k8sClient.Get(ctx, rfKey, &resourceFlavor)).Should(utiltesting.BeNotFoundError())
 				}, behavioral.Timeout, behavioral.Interval).Should(gomega.Succeed())
 			})
+		})
+	})
+
+	ginkgo.When("Creating a Cohort", func() {
+		const cohortName = "cohort"
+
+		ginkgo.AfterEach(func() {
+			var createdCohort kueue.Cohort
+			err := k8sClient.Get(ctx, types.NamespacedName{Name: cohortName}, &createdCohort)
+			gomega.Expect(client.IgnoreNotFound(err)).To(gomega.Succeed())
+			if !apierrors.IsNotFound(err) {
+				behavioral.ExpectObjectToBeDeleted(ctx, k8sClient, &createdCohort, true)
+			}
+		})
+
+		ginkgo.It("Should create a cohort with default values", func() {
+			ginkgo.By("Create a cohort with default values", func() {
+				out, outErr := executeKueuectl(cfg, []string{"create", "co", cohortName})
+				gomega.Expect(out.String()).Should(gomega.Equal(fmt.Sprintf("cohort.kueue.x-k8s.io/%s created\n", cohortName)))
+				gomega.Expect(outErr.String()).Should(gomega.BeEmpty())
+			})
+
+			ginkgo.By("Check that the cohort is successfully created", func() {
+				var createdCohort kueue.Cohort
+				gomega.Eventually(func(g gomega.Gomega) {
+					g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: cohortName}, &createdCohort)).To(gomega.Succeed())
+					g.Expect(createdCohort.Name).Should(gomega.Equal(cohortName))
+					g.Expect(createdCohort.Spec.ParentName).Should(gomega.BeEmpty())
+					g.Expect(createdCohort.Spec.FairSharing).Should(gomega.BeNil())
+					g.Expect(createdCohort.Spec.ResourceGroups).Should(gomega.BeEmpty())
+				}, behavioral.Timeout, behavioral.Interval).Should(gomega.Succeed())
+			})
+		})
+
+		ginkgo.It("Should create a cohort with parent, fair sharing weight, and resource groups", func() {
+			ginkgo.By("Create a cohort with all flags", func() {
+				out, outErr := executeKueuectl(cfg, []string{
+					"create", "cohort", cohortName,
+					"--parent", "parent-cohort",
+					"--fair-sharing-weight", "2",
+					"--nominal-quota", "alpha:cpu=4;memory=8Gi",
+					"--borrowing-limit", "alpha:cpu=1;memory=2Gi",
+					"--lending-limit", "alpha:cpu=2;memory=4Gi",
+				})
+				gomega.Expect(out.String()).Should(gomega.Equal(fmt.Sprintf("cohort.kueue.x-k8s.io/%s created\n", cohortName)))
+				gomega.Expect(outErr.String()).Should(gomega.BeEmpty())
+			})
+
+			ginkgo.By("Check that the cohort is persisted with the expected spec", func() {
+				var createdCohort kueue.Cohort
+				expectedWeight := resource.MustParse("2")
+				gomega.Eventually(func(g gomega.Gomega) {
+					g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: cohortName}, &createdCohort)).To(gomega.Succeed())
+					g.Expect(createdCohort.Spec.ParentName).Should(gomega.Equal(kueue.CohortReference("parent-cohort")))
+					g.Expect(createdCohort.Spec.FairSharing).Should(gomega.Equal(&kueue.FairSharing{Weight: &expectedWeight}))
+					g.Expect(createdCohort.Spec.ResourceGroups).Should(gomega.Equal([]kueue.ResourceGroup{
+						{
+							CoveredResources: []corev1.ResourceName{corev1.ResourceCPU, corev1.ResourceMemory},
+							Flavors: []kueue.FlavorQuotas{
+								*utiltestingapi.MakeFlavorQuotas("alpha").
+									Resource(corev1.ResourceCPU, "4", "1", "2").
+									Resource(corev1.ResourceMemory, "8Gi", "2Gi", "4Gi").
+									Obj(),
+							},
+						},
+					}))
+				}, behavioral.Timeout, behavioral.Interval).Should(gomega.Succeed())
+			})
+		})
+
+		ginkgo.It("Should reject lending limit when parent is empty", func() {
+			executeKueuectl(
+				cfg,
+				[]string{"create", "cohort", cohortName, "--nominal-quota", "alpha:cpu=2", "--lending-limit", "alpha:cpu=1"},
+				withErrorMatcher(gomega.MatchError(gomega.ContainSubstring("must be nil when parent is empty"))),
+			)
+		})
+
+		ginkgo.It("Should not create a cohort with --dry-run=server", func() {
+			out, outErr := executeKueuectl(cfg, []string{"create", "cohort", cohortName, "--dry-run", "server"})
+			gomega.Expect(out.String()).Should(gomega.Equal(fmt.Sprintf("cohort.kueue.x-k8s.io/%s created (server dry run)\n", cohortName)))
+			gomega.Expect(outErr.String()).Should(gomega.BeEmpty())
+
+			gomega.Consistently(func(g gomega.Gomega) {
+				g.Expect(k8sClient.Get(ctx, types.NamespacedName{Name: cohortName}, &kueue.Cohort{})).To(utiltesting.BeNotFoundError())
+			}, behavioral.ConsistentDuration, behavioral.ShortInterval).Should(gomega.Succeed())
 		})
 	})
 })

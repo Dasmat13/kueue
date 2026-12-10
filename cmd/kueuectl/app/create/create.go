@@ -44,6 +44,7 @@ func NewCreateCmd(clientGetter clientgetter.ClientGetter, streams genericiooptio
 	cmd.AddCommand(NewLocalQueueCmd(clientGetter, streams))
 	cmd.AddCommand(NewClusterQueueCmd(clientGetter, streams))
 	cmd.AddCommand(NewResourceFlavorCmd(clientGetter, streams))
+	cmd.AddCommand(NewCohortCmd(clientGetter, streams))
 
 	return cmd
 }

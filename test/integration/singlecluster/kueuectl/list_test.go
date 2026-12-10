@@ -25,6 +25,7 @@ import (
 	"github.com/onsi/gomega"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/util/duration"
 	testingclock "k8s.io/utils/clock/testing"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -440,6 +441,69 @@ very-long-resource-flavor-name                 %s
 `,
 				duration.HumanDuration(executeTime.Sub(rf1.CreationTimestamp.Time)),
 				duration.HumanDuration(executeTime.Sub(rf2.CreationTimestamp.Time)),
+			)))
+		})
+	})
+
+	ginkgo.When("List Cohorts", func() {
+		var (
+			co1 *kueue.Cohort
+			co2 *kueue.Cohort
+		)
+
+		ginkgo.JustBeforeEach(func() {
+			co1 = utiltestingapi.MakeCohort("co1").
+				Parent("parent-cohort").
+				FairWeight(resource.MustParse("2")).
+				Obj()
+			behavioral.MustCreate(ctx, k8sClient, co1)
+
+			co2 = utiltestingapi.MakeCohort("very-long-cohort-name").
+				Parent("other-parent").
+				Obj()
+			behavioral.MustCreate(ctx, k8sClient, co2)
+		})
+
+		ginkgo.JustAfterEach(func() {
+			behavioral.ExpectObjectToBeDeleted(ctx, k8sClient, co1, true)
+			behavioral.ExpectObjectToBeDeleted(ctx, k8sClient, co2, true)
+		})
+
+		ginkgo.It("Should print cohort list filtered by field selector", func() {
+			executeTime := time.Now()
+			output, errOutput := executeKueuectl(cfg, []string{"list", "cohort", "--field-selector",
+				fmt.Sprintf("metadata.name=%s", co1.Name)}, withClock(testingclock.NewFakeClock(executeTime)))
+			gomega.Expect(errOutput.String()).Should(gomega.BeEmpty())
+			gomega.Expect(output.String()).Should(gomega.Equal(fmt.Sprintf(`NAME   PARENT          FAIR SHARING WEIGHT   WEIGHTED SHARE   AGE
+co1    parent-cohort   2                                      %s
+`,
+				duration.HumanDuration(executeTime.Sub(co1.CreationTimestamp.Time)),
+			)))
+		})
+
+		ginkgo.It("Should print cohort list filtered by parent", func() {
+			executeTime := time.Now()
+			output, errOutput := executeKueuectl(cfg, []string{"list", "co", "--parent", "parent-cohort"},
+				withClock(testingclock.NewFakeClock(executeTime)))
+			gomega.Expect(errOutput.String()).Should(gomega.BeEmpty())
+			gomega.Expect(output.String()).Should(gomega.Equal(fmt.Sprintf(`NAME   PARENT          FAIR SHARING WEIGHT   WEIGHTED SHARE   AGE
+co1    parent-cohort   2                                      %s
+`,
+				duration.HumanDuration(executeTime.Sub(co1.CreationTimestamp.Time)),
+			)))
+		})
+
+		ginkgo.It("Should print cohort list with paging", func() {
+			executeTime := time.Now()
+			ginkgo.GinkgoT().Setenv(listlimit.KueuectlListRequestLimitEnvName, "1")
+			output, errOutput := executeKueuectl(cfg, []string{"list", "cohort"}, withClock(testingclock.NewFakeClock(executeTime)))
+			gomega.Expect(errOutput.String()).Should(gomega.BeEmpty())
+			gomega.Expect(output.String()).Should(gomega.Equal(fmt.Sprintf(`NAME                    PARENT          FAIR SHARING WEIGHT   WEIGHTED SHARE   AGE
+co1                     parent-cohort   2                                      %s
+very-long-cohort-name   other-parent                                           %s
+`,
+				duration.HumanDuration(executeTime.Sub(co1.CreationTimestamp.Time)),
+				duration.HumanDuration(executeTime.Sub(co2.CreationTimestamp.Time)),
 			)))
 		})
 	})

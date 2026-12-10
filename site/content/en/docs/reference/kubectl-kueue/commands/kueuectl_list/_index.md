@@ -245,6 +245,7 @@ KUEUECTL_LIST_REQUEST_LIMIT sets how many objects kueuectl fetches from the Kube
 
 * [kueuectl](../kueuectl/)	 - Controls Kueue queueing manager
 * [kueuectl list clusterqueue](kueuectl_list_clusterqueue/)	 - List ClusterQueues
+* [kueuectl list cohort](kueuectl_list_cohort/)	 - List Cohorts
 * [kueuectl list localqueue](kueuectl_list_localqueue/)	 - List LocalQueue
 * [kueuectl list pods](kueuectl_list_pods/)	 - List Pods belong to a Job Kind
 * [kueuectl list resourceflavor](kueuectl_list_resourceflavor/)	 - List ResourceFlavor

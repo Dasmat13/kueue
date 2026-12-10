@@ -46,6 +46,7 @@ func NewListCmd(clientGetter clientgetter.ClientGetter, streams genericiooptions
 
 	cmd.AddCommand(NewLocalQueueCmd(clientGetter, streams, clock))
 	cmd.AddCommand(NewClusterQueueCmd(clientGetter, streams, clock))
+	cmd.AddCommand(NewCohortCmd(clientGetter, streams, clock))
 	cmd.AddCommand(NewWorkloadCmd(clientGetter, streams, clock))
 	cmd.AddCommand(NewResourceFlavorCmd(clientGetter, streams, clock))
 	cmd.AddCommand(NewPodCmd(clientGetter, streams))

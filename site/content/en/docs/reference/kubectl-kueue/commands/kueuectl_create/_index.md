@@ -252,6 +252,7 @@ Create a resource
 
 * [kueuectl](../kueuectl/)	 - Controls Kueue queueing manager
 * [kueuectl create clusterqueue](kueuectl_create_clusterqueue/)	 - Creates a clusterqueue
+* [kueuectl create cohort](kueuectl_create_cohort/)	 - Creates a cohort
 * [kueuectl create localqueue](kueuectl_create_localqueue/)	 - Creates a localqueue
 * [kueuectl create resourceflavor](kueuectl_create_resourceflavor/)	 - Creates a resource flavor
 
